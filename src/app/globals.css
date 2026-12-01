@@ -1,0 +1,65 @@
+@import "tailwindcss";
+@import "../../tokens.css";
+@import "../components/primitives/primitives.css";
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--ds-bg);
+  color: var(--ds-text-primary);
+  font-family: var(--ds-font-sans);
+  font-size: var(--ds-body-size);
+  line-height: var(--ds-body-leading);
+  letter-spacing: var(--ds-body-tracking);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: hidden;
+}
+
+/* Skeleton sutil: sin rebotes ni brillos neón */
+@keyframes ds-skeleton-pulse {
+  0%,
+  100% {
+    opacity: 0.9;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+.ds-skeleton {
+  display: block;
+  border-radius: var(--ds-radius-inline);
+  background: var(--ds-surface-2);
+  animation: ds-skeleton-pulse 1.6s var(--ds-ease-out) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ds-skeleton {
+    animation: none;
+  }
+}
+
+/* Utilidad de truncado seguro para nombres largos de comercios */
+.ds-truncate {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Compatibilidad con modo discreto heredado */
+.discreet-active .sensitive-num,
+[data-discreet="true"] .sensitive-num {
+  filter: blur(6px);
+  user-select: none;
+}
+
+.sensitive-num {
+  font-variant-numeric: tabular-nums;
+  transition: filter var(--ds-duration-fast) var(--ds-ease-out);
+}

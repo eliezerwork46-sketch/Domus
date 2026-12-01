@@ -1,0 +1,243 @@
+/* ==========================================================================
+   Domus — Design Tokens (fuente única de verdad)
+   Stack: Next.js 15 + Tailwind CSS v4 (configuración CSS-first, sin tailwind.config)
+
+   Uso (en src/app/globals.css):
+     @import "tailwindcss";
+     @import "../../tokens.css";
+
+   Tema: oscuro por defecto. Modo claro con  <html data-theme="light">.
+   Documentación: DESIGN_SYSTEM.md
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. Primitivas (no usar directamente en componentes; usar los semánticos)
+   -------------------------------------------------------------------------- */
+:root {
+  /* Carbón — neutros oscuros de tinte cálido (nunca #000000) */
+  --carbon-1000: #0f0e0d;
+  --carbon-950: #171614;
+  --carbon-900: #1f1d1a;
+  --carbon-850: #282521;
+
+  /* Piedra — neutros claros de tinte cálido */
+  --piedra-50: #faf8f4; /* hueso */
+  --piedra-100: #f2efe9;
+  --piedra-200: #e6e1d8;
+  --piedra-300: #d3ccc0;
+  --piedra-400: #a8a196;
+  --piedra-500: #9a9388;
+  --piedra-600: #6e685f;
+  --piedra-700: #5f5a53;
+  --tinta: #22201d;
+
+  /* Verde Ciprés — acento de marca */
+  --cipres-300: #8db5a0;
+  --cipres-200: #a3c4b2;
+  --cipres-600: #2f5c49;
+  --cipres-700: #24493a;
+  --cipres-800: #1b382d;
+}
+
+/* --------------------------------------------------------------------------
+   2. Tokens semánticos — Modo oscuro (por defecto)
+   -------------------------------------------------------------------------- */
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* Superficies: la elevación se expresa aclarando, nunca con sombra */
+  --ds-bg: var(--carbon-1000);          /* lienzo */
+  --ds-surface-1: var(--carbon-950);    /* tarjetas */
+  --ds-surface-2: var(--carbon-900);    /* inputs, filas hover, popovers */
+  --ds-surface-3: var(--carbon-850);    /* pressed / seleccionado */
+
+  --ds-border: rgba(255, 255, 255, 0.08);
+  --ds-border-strong: rgba(255, 255, 255, 0.14);
+
+  /* Texto (contraste mínimo medido sobre surface-3) */
+  --ds-text-primary: #f4f1eb;           /* 13,5 : 1 */
+  --ds-text-secondary: var(--piedra-400); /* 5,96 : 1 */
+  --ds-text-tertiary: var(--piedra-500);  /* 5,01 : 1 */
+
+  /* Acento */
+  --ds-accent: var(--cipres-300);
+  --ds-accent-hover: var(--cipres-200);
+  --ds-on-accent: var(--carbon-1000);   /* 8,49 : 1 */
+  --ds-accent-subtle: rgba(141, 181, 160, 0.12);
+
+  /* Semántica financiera (siempre acompañada de signo o flecha) */
+  --ds-positive: #7db8ad;
+  --ds-negative: #e49784;
+  --ds-warning: #d8ae6b;
+  --ds-positive-subtle: rgba(125, 184, 173, 0.12);
+  --ds-negative-subtle: rgba(228, 151, 132, 0.12);
+  --ds-warning-subtle: rgba(216, 174, 107, 0.12);
+  --ds-on-negative: var(--carbon-1000);
+
+  --ds-focus-ring: var(--cipres-300);
+  --ds-overlay-shadow: 0 8px 24px rgba(0, 0, 0, 0.4); /* solo popovers / diálogos */
+}
+
+/* --------------------------------------------------------------------------
+   3. Tokens semánticos — Modo claro
+   -------------------------------------------------------------------------- */
+[data-theme="light"] {
+  color-scheme: light;
+
+  --ds-bg: var(--piedra-50);            /* hueso */
+  --ds-surface-1: #ffffff;              /* tarjetas */
+  --ds-surface-2: var(--piedra-100);    /* inputs, filas hover */
+  --ds-surface-3: var(--piedra-200);    /* pressed / seleccionado */
+
+  --ds-border: var(--piedra-200);
+  --ds-border-strong: var(--piedra-300);
+
+  /* Texto (contraste mínimo medido sobre surface-2) */
+  --ds-text-primary: var(--tinta);        /* 14,2 : 1 */
+  --ds-text-secondary: var(--piedra-700); /* 5,95 : 1 */
+  --ds-text-tertiary: var(--piedra-600);  /* 4,80 : 1 */
+
+  --ds-accent: var(--cipres-700);
+  --ds-accent-hover: var(--cipres-600);
+  --ds-on-accent: var(--piedra-50);     /* 9,48 : 1 */
+  --ds-accent-subtle: rgba(36, 73, 58, 0.08);
+
+  --ds-positive: #2d6359;
+  --ds-negative: #a1442f;
+  --ds-warning: #86591a;
+  --ds-positive-subtle: rgba(45, 99, 89, 0.1);
+  --ds-negative-subtle: rgba(161, 68, 47, 0.1);
+  --ds-warning-subtle: rgba(134, 89, 26, 0.1);
+  --ds-on-negative: #ffffff;
+
+  --ds-focus-ring: var(--cipres-700);
+  --ds-overlay-shadow: 0 8px 24px rgba(34, 32, 29, 0.1);
+}
+
+/* --------------------------------------------------------------------------
+   4. Tokens independientes del tema
+   -------------------------------------------------------------------------- */
+:root {
+  /* Tipografía: UNA familia. --font-inter lo inyecta next/font en layout.tsx */
+  --ds-font-sans: var(--font-inter, "Inter"), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  /* Escala cerrada: 5 roles (tamaño / interlineado / peso / tracking) */
+  --ds-display-size: 40px;  --ds-display-leading: 44px; --ds-display-weight: 600; --ds-display-tracking: -0.025em;
+  --ds-title-size: 17px;    --ds-title-leading: 24px;   --ds-title-weight: 600;   --ds-title-tracking: -0.011em;
+  --ds-body-size: 14px;     --ds-body-leading: 20px;    --ds-body-weight: 400;    --ds-body-tracking: -0.006em;
+  --ds-label-size: 13px;    --ds-label-leading: 16px;   --ds-label-weight: 500;   --ds-label-tracking: 0;
+  --ds-caption-size: 11px;  --ds-caption-leading: 16px; --ds-caption-weight: 500; --ds-caption-tracking: 0.04em;
+
+  /* Espaciado: múltiplos estrictos de 4px */
+  --ds-space-1: 4px;
+  --ds-space-2: 8px;
+  --ds-space-3: 12px;
+  --ds-space-4: 16px;
+  --ds-space-6: 24px;
+  --ds-space-8: 32px;
+
+  /* Radios */
+  --ds-radius-inline: 4px;   /* barras de progreso, marcas de color */
+  --ds-radius-control: 8px;  /* botones, inputs */
+  --ds-radius-card: 12px;    /* tarjetas */
+  --ds-radius-pill: 9999px;  /* solo badges pequeños */
+
+  /* Alturas de control */
+  --ds-control-sm: 32px;
+  --ds-control-md: 40px;
+
+  /* Iconografía (Lucide) */
+  --ds-icon-sm: 16px;
+  --ds-icon-md: 20px;
+  --ds-icon-stroke: 1.5;
+
+  /* Movimiento: rápido, funcional, sin rebotes */
+  --ds-duration-fast: 150ms;
+  --ds-duration-base: 200ms;
+  --ds-ease-out: cubic-bezier(0, 0, 0.2, 1);
+}
+
+@media (max-width: 640px) {
+  :root {
+    --ds-display-size: 32px;
+    --ds-display-leading: 36px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --ds-duration-fast: 0ms;
+    --ds-duration-base: 0ms;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   5. Puente con Tailwind v4: genera utilidades (bg-surface-1, text-secondary,
+      rounded-card, p-4, text-display, ease-out, etc.) a partir de los tokens.
+      Navegadores sin Tailwind ignoran este bloque sin efectos secundarios.
+   -------------------------------------------------------------------------- */
+@theme inline {
+  --color-*: initial; /* paleta cerrada: elimina la paleta por defecto de Tailwind */
+  --color-transparent: transparent;
+  --color-current: currentColor;
+  --color-bg: var(--ds-bg);
+  --color-surface-1: var(--ds-surface-1);
+  --color-surface-2: var(--ds-surface-2);
+  --color-surface-3: var(--ds-surface-3);
+  --color-border: var(--ds-border);
+  --color-border-strong: var(--ds-border-strong);
+  --color-primary: var(--ds-text-primary);
+  --color-secondary: var(--ds-text-secondary);
+  --color-tertiary: var(--ds-text-tertiary);
+  --color-accent: var(--ds-accent);
+  --color-accent-hover: var(--ds-accent-hover);
+  --color-on-accent: var(--ds-on-accent);
+  --color-accent-subtle: var(--ds-accent-subtle);
+  --color-positive: var(--ds-positive);
+  --color-negative: var(--ds-negative);
+  --color-warning: var(--ds-warning);
+  --color-positive-subtle: var(--ds-positive-subtle);
+  --color-negative-subtle: var(--ds-negative-subtle);
+  --color-warning-subtle: var(--ds-warning-subtle);
+
+  --font-*: initial;
+  --font-sans: var(--ds-font-sans);
+
+  --text-*: initial;
+  --text-display: var(--ds-display-size);
+  --text-display--line-height: var(--ds-display-leading);
+  --text-display--font-weight: var(--ds-display-weight);
+  --text-display--letter-spacing: var(--ds-display-tracking);
+  --text-title: var(--ds-title-size);
+  --text-title--line-height: var(--ds-title-leading);
+  --text-title--font-weight: var(--ds-title-weight);
+  --text-title--letter-spacing: var(--ds-title-tracking);
+  --text-body: var(--ds-body-size);
+  --text-body--line-height: var(--ds-body-leading);
+  --text-label: var(--ds-label-size);
+  --text-label--line-height: var(--ds-label-leading);
+  --text-label--font-weight: var(--ds-label-weight);
+  --text-caption: var(--ds-caption-size);
+  --text-caption--line-height: var(--ds-caption-leading);
+  --text-caption--font-weight: var(--ds-caption-weight);
+  --text-caption--letter-spacing: var(--ds-caption-tracking);
+
+  --spacing: 4px; /* p-1 = 4px, p-2 = 8px, p-3 = 12px, p-4 = 16px, p-6 = 24px, p-8 = 32px */
+
+  --radius-*: initial;
+  --radius-inline: var(--ds-radius-inline);
+  --radius-control: var(--ds-radius-control);
+  --radius-card: var(--ds-radius-card);
+  --radius-pill: var(--ds-radius-pill);
+
+  --shadow-*: initial;
+  --shadow-overlay: var(--ds-overlay-shadow);
+
+  --blur-*: initial; /* sin backdrop-blur en el sistema */
+
+  --ease-*: initial;
+  --ease-out: var(--ds-ease-out);
+  --default-transition-duration: var(--ds-duration-fast);
+  --default-transition-timing-function: var(--ds-ease-out);
+}

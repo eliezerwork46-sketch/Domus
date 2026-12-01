@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-1 -2 402 84" role="img" aria-label="Domus">
+  <title>Domus</title>
+  <path d="M0 0H40A40 40 0 0 1 40 80H0ZM20 26.67V80H33.33V26.67Z" fill="#22201D" fill-rule="evenodd"/>
+  <path d="M117 56A20 20 0 1 1 157 56A20 20 0 1 1 117 56ZM157 0V80M176 56A20 20 0 1 1 216 56A20 20 0 1 1 176 56ZM237 32V80M237 51A14 14 0 0 1 265 51V80M265 51A14 14 0 0 1 293 51V80M316 32V61A14 14 0 0 0 344 61M344 32V80M392.72 41.08A15 9.75 0 1 0 380 56A15 9.75 0 1 1 367.28 70.92" fill="none" stroke="#22201D" stroke-width="10" stroke-linecap="butt" stroke-linejoin="miter"/>
+</svg>
