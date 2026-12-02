@@ -107,9 +107,12 @@ export function ingestPluggySyncBatch(batch: NormalizedSyncBatch): {
         id: connId,
         accountProductId: `acc-${batch.memberRole}-${batch.institutionCode.toLowerCase()}`,
         accountName: acc.name,
+        accountSubtype: (acc.accountType === "SAVINGS" ? "SAVINGS" : acc.accountType === "PAYMENT" ? "PAYMENT" : "CHECKING") as "CHECKING" | "PAYMENT" | "SAVINGS",
         memberRole: batch.memberRole,
         institutionCode: batch.institutionCode as "NU" | "BB" | "SAN" | "CAIXA" | "INTER" | "BEMOL" | "STONE",
+        institutionName: inst?.name ?? batch.institutionCode,
         shortName: inst?.shortName ?? batch.institutionCode,
+        cnpj: inst?.cnpj ?? "",
         brandDotHex: inst?.brandDotHex ?? "#24493A",
         priorityRank: inst?.priorityRank ?? 10,
         syncLivePluggy: true,
@@ -162,8 +165,8 @@ export function ingestPluggySyncBatch(batch: NormalizedSyncBatch): {
       categorySlug: "servicios",
       amountCents: tx.amountCents,
       isCreditCardTx: Boolean(tx.installmentTotal),
-      installmentBadge:
-        tx.installmentNum && tx.installmentTotal ? `${tx.installmentNum}/${tx.installmentTotal}` : undefined,
+      installmentNum: tx.installmentNum,
+      installmentTotal: tx.installmentTotal,
     });
     transactionsSynced += 1;
   }
