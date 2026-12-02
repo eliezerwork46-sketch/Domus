@@ -1,6 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import {
   deleteBudgetCategory,
+  ensureDatasetLoaded,
+  persistDataset,
   updateCategoryBudgetLimits,
   upsertBudgetCategory,
 } from "../../../server/state/runtime-store";
@@ -17,8 +19,11 @@ export async function POST(req: NextRequest) {
     };
   };
 
+  await ensureDatasetLoaded();
+
   if (body.category && body.category.name) {
     const cat = upsertBudgetCategory(body.category);
+    await persistDataset();
     return NextResponse.json({
       ok: true,
       category: { ...cat, budgetLimitCents: cat.budgetLimitCents.toString() },
@@ -27,6 +32,7 @@ export async function POST(req: NextRequest) {
 
   if (Array.isArray(body.limits) && body.limits.length > 0) {
     updateCategoryBudgetLimits(body.limits);
+    await persistDataset();
     return NextResponse.json({ ok: true });
   }
 
@@ -38,6 +44,8 @@ export async function DELETE(req: NextRequest) {
   if (!slug) {
     return NextResponse.json({ error: "Falta slug del presupuesto" }, { status: 400 });
   }
+  await ensureDatasetLoaded();
   deleteBudgetCategory(slug);
+  await persistDataset();
   return NextResponse.json({ ok: true });
 }

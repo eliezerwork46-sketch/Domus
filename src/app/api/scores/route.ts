@@ -1,6 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
 import type { MemberRole } from "../../../core/institutions";
-import { recordMonthlyThreeScores } from "../../../server/state/runtime-store";
+import {
+  ensureDatasetLoaded,
+  persistDataset,
+  recordMonthlyThreeScores,
+} from "../../../server/state/runtime-store";
 
 export async function POST(req: NextRequest) {
   const body = (await req.json()) as {
@@ -21,6 +25,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Parámetros de Score CPF inválidos" }, { status: 400 });
   }
 
+  await ensureDatasetLoaded();
   recordMonthlyThreeScores({
     cycleId: body.cycleId,
     memberRole: body.memberRole,
@@ -28,6 +33,7 @@ export async function POST(req: NextRequest) {
     spc: body.spc,
     positivo: body.positivo,
   });
+  await persistDataset();
 
   return NextResponse.json({ ok: true });
 }

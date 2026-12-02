@@ -5,6 +5,8 @@ import { assertAllowedInstitutionForMember } from "../../../server/connectors/pl
 import {
   createManualTransaction,
   deleteTransactionById,
+  ensureDatasetLoaded,
+  persistDataset,
 } from "../../../server/state/runtime-store";
 
 export async function POST(req: NextRequest) {
@@ -29,6 +31,7 @@ export async function POST(req: NextRequest) {
   }
 
   try {
+    await ensureDatasetLoaded();
     assertAllowedInstitutionForMember(body.memberRole, body.institutionCode);
     createManualTransaction({
       txDate: body.txDate,
@@ -39,6 +42,7 @@ export async function POST(req: NextRequest) {
       amountReais: body.amountReais,
       flowKind: body.flowKind,
     });
+    await persistDataset();
     return NextResponse.json({ ok: true });
   } catch (err) {
     return NextResponse.json(
@@ -53,6 +57,8 @@ export async function DELETE(req: NextRequest) {
   if (!id) {
     return NextResponse.json({ error: "Falta id de movimiento" }, { status: 400 });
   }
+  await ensureDatasetLoaded();
   deleteTransactionById(id);
+  await persistDataset();
   return NextResponse.json({ ok: true });
 }

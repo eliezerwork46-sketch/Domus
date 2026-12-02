@@ -1,7 +1,13 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { getRuntimeDataset, upsertPixMemoryRule } from "../../../server/state/runtime-store";
+import {
+  ensureDatasetLoaded,
+  getRuntimeDataset,
+  persistDataset,
+  upsertPixMemoryRule,
+} from "../../../server/state/runtime-store";
 
 export async function GET() {
+  await ensureDatasetLoaded();
   return NextResponse.json({ rules: getRuntimeDataset().pixRules });
 }
 
@@ -18,6 +24,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Datos incompletos para regla PIX" }, { status: 400 });
   }
 
+  await ensureDatasetLoaded();
   const saved = upsertPixMemoryRule({
     counterpartyHmac: body.counterpartyHmac,
     displayAlias: body.displayAlias,
@@ -25,6 +32,7 @@ export async function POST(req: NextRequest) {
     categorySlug: body.categorySlug,
     flowKind: body.flowKind ?? "VARIABLE_EXPENSE",
   });
+  await persistDataset();
 
   return NextResponse.json({ ok: true, rule: saved });
 }

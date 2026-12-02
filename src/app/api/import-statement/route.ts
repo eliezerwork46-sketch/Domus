@@ -1,7 +1,11 @@
 import { NextResponse, type NextRequest } from "next/server";
 import type { MemberRole } from "../../../core/institutions";
 import { assertAllowedInstitutionForMember } from "../../../server/connectors/pluggy-client";
-import { ingestHistoricalStatementFile } from "../../../server/state/runtime-store";
+import {
+  ensureDatasetLoaded,
+  ingestHistoricalStatementFile,
+  persistDataset,
+} from "../../../server/state/runtime-store";
 
 export async function POST(req: NextRequest) {
   const body = (await req.json()) as {
@@ -16,6 +20,7 @@ export async function POST(req: NextRequest) {
   }
 
   try {
+    await ensureDatasetLoaded();
     assertAllowedInstitutionForMember(body.memberRole, body.institutionCode);
     const summary = ingestHistoricalStatementFile({
       format: body.format,
@@ -23,6 +28,7 @@ export async function POST(req: NextRequest) {
       institutionCode: body.institutionCode,
       memberRole: body.memberRole,
     });
+    await persistDataset();
     return NextResponse.json({ ok: true, ...summary });
   } catch (err) {
     return NextResponse.json(

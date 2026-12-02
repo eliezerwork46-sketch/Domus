@@ -1,7 +1,11 @@
 import { NextResponse } from "next/server";
 import type { MemberRole } from "../../../../core/institutions";
 import { MeuPluggyConnector } from "../../../../server/connectors/pluggy-client";
-import { ingestPluggySyncBatch } from "../../../../server/state/runtime-store";
+import {
+  ensureDatasetLoaded,
+  ingestPluggySyncBatch,
+  persistDataset,
+} from "../../../../server/state/runtime-store";
 
 export async function POST(request: Request) {
   const clientId = (process.env.PLUGGY_CLIENT_ID ?? process.env.CLIENT_ID)?.trim();
@@ -28,6 +32,7 @@ export async function POST(request: Request) {
   }
 
   try {
+    await ensureDatasetLoaded();
     const connector = new MeuPluggyConnector();
     const apiKey = await connector.authenticate(clientId, clientSecret);
     const batch = await connector.syncActiveItemIncremental({
@@ -39,6 +44,7 @@ export async function POST(request: Request) {
     });
 
     const summary = ingestPluggySyncBatch(batch);
+    await persistDataset();
     return NextResponse.json({
       ok: true,
       institutionCode: batch.institutionCode,

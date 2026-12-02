@@ -21,6 +21,7 @@ import type { FlowKind, IncomeMode, PayrollMatcher, ViewScope } from "../../core
 import { buildDashboardSnapshot, type DashboardSnapshot, type EconomicPeriod } from "../../core/snapshot-builder";
 import type { NormalizedSyncBatch } from "../connectors/pluggy-client";
 import { parseCsvStatement, parseOfxStatement } from "../importers/ofx-csv-importer";
+import { loadPersistedDatasetFromPg, savePersistedDatasetToPg } from "./pg-persistence";
 
 let singletonDataset: DomusDataset | null = null;
 
@@ -32,6 +33,27 @@ export function getRuntimeDataset(): DomusDataset {
       : createCanonicalDomusDataset();
   }
   return singletonDataset;
+}
+
+export async function ensureDatasetLoaded(): Promise<DomusDataset> {
+  if (process.env.DATABASE_URL?.trim()) {
+    const remote = await loadPersistedDatasetFromPg();
+    if (remote) {
+      singletonDataset = remote;
+      return singletonDataset;
+    }
+    if (!singletonDataset) {
+      singletonDataset = createEmptyDomusDataset();
+    }
+    return singletonDataset;
+  }
+  return getRuntimeDataset();
+}
+
+export async function persistDataset(): Promise<void> {
+  if (singletonDataset && process.env.DATABASE_URL?.trim()) {
+    await savePersistedDatasetToPg(singletonDataset);
+  }
 }
 
 export function ingestPluggySyncBatch(batch: NormalizedSyncBatch): {

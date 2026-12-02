@@ -4,11 +4,14 @@ import type { IncomeMode } from "../../../core/reconciler";
 import { assertAllowedInstitutionForMember } from "../../../server/connectors/pluggy-client";
 import {
   deletePayrollRule,
+  ensureDatasetLoaded,
   getSnapshotForRequest,
+  persistDataset,
   upsertPayrollRuleAndCycleAmount,
 } from "../../../server/state/runtime-store";
 
 export async function GET() {
+  await ensureDatasetLoaded();
   const snap = getSnapshotForRequest("hogar", "ciclo");
   return NextResponse.json({ items: snap.pulse.payrollItems });
 }
@@ -31,6 +34,7 @@ export async function POST(req: NextRequest) {
   }
 
   try {
+    await ensureDatasetLoaded();
     assertAllowedInstitutionForMember(body.memberRole, body.institutionCode);
     const saved = upsertPayrollRuleAndCycleAmount({
       id: body.id,
@@ -43,6 +47,7 @@ export async function POST(req: NextRequest) {
       incomeMode: body.incomeMode,
       isActive: body.isActive,
     });
+    await persistDataset();
     return NextResponse.json({
       ok: true,
       rule: { ...saved, expectedCents: saved.expectedCents.toString() },
@@ -60,6 +65,8 @@ export async function DELETE(req: NextRequest) {
   if (!id) {
     return NextResponse.json({ error: "Falta id de nómina a eliminar" }, { status: 400 });
   }
+  await ensureDatasetLoaded();
   deletePayrollRule(id, true);
+  await persistDataset();
   return NextResponse.json({ ok: true });
 }
