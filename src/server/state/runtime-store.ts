@@ -132,15 +132,20 @@ export function ingestPluggySyncBatch(batch: NormalizedSyncBatch): {
     const invEntry = {
       id: invId,
       memberRole: batch.memberRole,
-      institutionCode: batch.institutionCode,
+      institutionCode: (["NU", "BB", "SAN", "INTER"].includes(batch.institutionCode)
+        ? batch.institutionCode
+        : "NU") as "NU" | "BB" | "SAN" | "INTER",
       name: inv.name,
       assetClass: "CDI_LIQUID" as const,
-      indexer: "CDI",
+      indexer: "CDI" as const,
       grossCents: inv.grossCents,
       netCents: inv.netCents,
+      rateBps: inv.rateBps || 10000,
       cdiEquivalentBps: inv.rateBps || 10000,
+      adminFeeBps: 0,
       isTaxExempt: false,
       liquidityDays: 0,
+      goalId: null,
     };
     if (idx >= 0) ds.investments[idx] = invEntry;
     else ds.investments.push(invEntry);
