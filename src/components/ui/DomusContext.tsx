@@ -1,7 +1,7 @@
 "use client";
 
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
-import { createCanonicalDomusDataset } from "../../core/demo-dataset";
+import { createEmptyDomusDataset } from "../../core/empty-dataset";
 import type { ViewScope } from "../../core/reconciler";
 import {
   buildDashboardSnapshot,
@@ -27,7 +27,7 @@ interface DomusContextValue {
 
 const DomusContext = createContext<DomusContextValue | null>(null);
 
-const initialSnapshot = buildDashboardSnapshot(createCanonicalDomusDataset(), "hogar", "ciclo");
+const initialSnapshot = buildDashboardSnapshot(createEmptyDomusDataset(), "hogar", "ciclo");
 
 export function DomusProvider({ children }: { children: React.ReactNode }) {
   const [scope, setScopeState] = useState<ViewScope>("hogar");
@@ -35,7 +35,7 @@ export function DomusProvider({ children }: { children: React.ReactNode }) {
   const [discreet, setDiscreet] = useState(false);
   const [theme, setTheme] = useState<ThemeMode>("dark");
   const [snapshot, setSnapshot] = useState<DashboardSnapshot>(initialSnapshot);
-  const [isLoading, setIsLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
     try {
@@ -65,10 +65,10 @@ export function DomusProvider({ children }: { children: React.ReactNode }) {
         const payload = (await res.json()) as DashboardSnapshot;
         setSnapshot(payload);
       } else {
-        setSnapshot(buildDashboardSnapshot(createCanonicalDomusDataset(), nextScope, nextPeriod));
+        setSnapshot(buildDashboardSnapshot(createEmptyDomusDataset(), nextScope, nextPeriod));
       }
     } catch {
-      setSnapshot(buildDashboardSnapshot(createCanonicalDomusDataset(), nextScope, nextPeriod));
+      setSnapshot(buildDashboardSnapshot(createEmptyDomusDataset(), nextScope, nextPeriod));
     } finally {
       setIsLoading(false);
     }

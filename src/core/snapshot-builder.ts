@@ -1120,15 +1120,16 @@ export function buildDashboardSnapshot(
 
   let cdiComp = 1.0;
   let ipcaComp = 1.0;
-  const firstHist = dataset.monthlyHistory[0]!;
-  const baseStartNwReais =
-    Number(
-      scope === "hogar"
-        ? firstHist.netWorthTonyCents + firstHist.netWorthLoliCents
-        : scope === "tony"
-          ? firstHist.netWorthTonyCents
-          : firstHist.netWorthLoliCents
-    ) / 100;
+  const firstHist = dataset.monthlyHistory[0];
+  const baseStartNwReais = firstHist
+    ? Number(
+        scope === "hogar"
+          ? firstHist.netWorthTonyCents + firstHist.netWorthLoliCents
+          : scope === "tony"
+            ? firstHist.netWorthTonyCents
+            : firstHist.netWorthLoliCents
+      ) / 100
+    : 0;
 
   let runningBench = baseStartNwReais;
   const wealthSeries = dataset.monthlyHistory.map((pt, idx) => {
@@ -1181,7 +1182,13 @@ export function buildDashboardSnapshot(
   const membersToEvaluate: ("tony" | "loli")[] = scope === "hogar" ? ["tony", "loli"] : [scope];
   const activeMemberScores = membersToEvaluate.map((role) => {
     const roleHistory = dataset.scoreHistory.filter((s) => s.memberRole === role);
-    const curr = roleHistory[roleHistory.length - 1]!;
+    const curr = roleHistory[roleHistory.length - 1] ?? {
+      cycleId: dataset.activeCycleId,
+      memberRole: role,
+      serasa: 0,
+      spc: 0,
+      positivo: 0,
+    };
     const prev = roleHistory[roleHistory.length - 2];
     const evalRes = evaluateMemberCreditHealth(role, dataset.cards, 0n, curr, prev, 2240);
     return {
