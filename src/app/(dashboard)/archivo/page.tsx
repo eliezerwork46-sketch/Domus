@@ -59,8 +59,8 @@ export default function HistoricalArchivePluginPage() {
   const [memberRole, setMemberRole] = useState<MemberRole>("tony");
   const [institutionCode, setInstitutionCode] = useState<ArchiveBankCode>("CAIXA");
   const [freeSlot, setFreeSlot] = useState(true);
-  const [connectUrl, setConnectUrl] = useState<string | null>(null);
   const [itemId, setItemId] = useState("");
+  const [showManual, setShowManual] = useState(false);
   const [busy, setBusy] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -121,7 +121,39 @@ export default function HistoricalArchivePluginPage() {
     }
   }
 
-  async function handleGenerateLink() {
+  async function syncAndArchiveById(targetItemId: string) {
+    const res = await fetch("/api/archive-pluggy/sync", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        itemId: targetItemId,
+        memberRole,
+        institutionCode,
+        archiveClientId,
+        archiveClientSecret,
+        freeSlotAfterDownload: freeSlot,
+      }),
+    });
+    const data = (await res.json()) as {
+      accountsSynced?: number;
+      transactionsSynced?: number;
+      freedPluggySlot?: boolean;
+      error?: string;
+    };
+    if (!res.ok) {
+      throw new Error(data.error ?? "No se pudo descargar el historial del banco.");
+    }
+    setStatusMsg(
+      `Archivados ${data.accountsSynced ?? 0} cuentas y ${data.transactionsSynced ?? 0} movimientos en Supabase.${
+        data.freedPluggySlot ? " Cupo liberado en Pluggy." : ""
+      }`
+    );
+    setItemId("");
+    await loadArchive();
+    await refreshSnapshot();
+  }
+
+  async function handleOneClickArchive() {
     setBusy(true);
     setErrorMsg(null);
     setStatusMsg(null);
@@ -136,16 +168,43 @@ export default function HistoricalArchivePluginPage() {
           archiveClientSecret,
         }),
       });
-      const data = (await res.json()) as { connectUrl?: string; error?: string };
-      if (!res.ok || !data.connectUrl) {
+      const data = (await res.json()) as { accessToken?: string; error?: string };
+      if (!res.ok || !data.accessToken) {
         setErrorMsg(data.error ?? "No se pudo generar el acceso en Pluggy Archivo.");
+        setBusy(false);
         return;
       }
-      setConnectUrl(data.connectUrl);
-      setStatusMsg("Enlace Pluggy Archivo generado. Autoriza el banco y pega el Item ID abajo.");
-    } catch {
-      setErrorMsg("Error de red al conectar con Pluggy Archivo.");
-    } finally {
+
+      const PluggyConnect = (await import("pluggy-connect-sdk")).default;
+      const widget = new PluggyConnect({
+        connectToken: data.accessToken,
+        onSuccess: async (payload) => {
+          const resolvedId = payload.item?.id ?? payload.id;
+          if (!resolvedId) {
+            setErrorMsg("Pluggy completó la conexión pero no devolvió el Item ID.");
+            setBusy(false);
+            return;
+          }
+          setStatusMsg("Banco autorizado. Descargando y archivando historial completo...");
+          try {
+            await syncAndArchiveById(resolvedId);
+          } catch (err) {
+            setErrorMsg(err instanceof Error ? err.message : "Error descargando historial.");
+          } finally {
+            setBusy(false);
+          }
+        },
+        onError: (err) => {
+          setErrorMsg(err.message ?? "Error en Pluggy Connect.");
+          setBusy(false);
+        },
+        onClose: () => {
+          setBusy(false);
+        },
+      });
+      await widget.init();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Error de red al conectar con Pluggy Archivo.");
       setBusy(false);
     }
   }
@@ -158,39 +217,9 @@ export default function HistoricalArchivePluginPage() {
     setStatusMsg(null);
     saveCredsLocally(archiveClientId, archiveClientSecret);
     try {
-      const res = await fetch("/api/archive-pluggy/sync", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          itemId: itemId.trim(),
-          memberRole,
-          institutionCode,
-          archiveClientId,
-          archiveClientSecret,
-          freeSlotAfterDownload: freeSlot,
-        }),
-      });
-      const data = (await res.json()) as {
-        accountsSynced?: number;
-        transactionsSynced?: number;
-        freedPluggySlot?: boolean;
-        error?: string;
-      };
-      if (!res.ok) {
-        setErrorMsg(data.error ?? "No se pudo descargar el historial del banco.");
-        return;
-      }
-      setStatusMsg(
-        `Archivados ${data.accountsSynced ?? 0} cuentas y ${data.transactionsSynced ?? 0} movimientos en Supabase.${
-          data.freedPluggySlot ? " Cupo liberado en Pluggy." : ""
-        }`
-      );
-      setItemId("");
-      setConnectUrl(null);
-      await loadArchive();
-      await refreshSnapshot();
-    } catch {
-      setErrorMsg("Error de red descargando historial.");
+      await syncAndArchiveById(itemId.trim());
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Error de red descargando historial.");
     } finally {
       setBusy(false);
     }
@@ -365,38 +394,31 @@ export default function HistoricalArchivePluginPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
-            <Button variant="secondary" size="sm" loading={busy} onClick={() => void handleGenerateLink()}>
-              1. Generar enlace Pluggy Archivo
+            <Button variant="primary" size="sm" loading={busy} onClick={() => void handleOneClickArchive()}>
+              {busy ? "Esperando autorización..." : "Conectar y archivar banco en 1 clic"}
             </Button>
-            {connectUrl && (
-              <a
-                href={connectUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="ds-button"
-                data-variant="primary"
-                data-size="sm"
-              >
-                Abrir Pluggy Connect
-              </a>
-            )}
+            <Button variant="ghost" size="sm" onClick={() => setShowManual((v) => !v)}>
+              {showManual ? "Ocultar Item ID manual" : "Ingresar Item ID manual"}
+            </Button>
           </div>
 
-          <CardSection className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-end">
-            <div className="sm:col-span-8">
-              <Input
-                label="2. Item ID obtenido en Pluggy"
-                placeholder="Pega aquí el itemId del banco autorizado"
-                value={itemId}
-                onChange={(e) => setItemId(e.target.value)}
-              />
-            </div>
-            <div className="sm:col-span-4">
-              <Button type="submit" variant="primary" fullWidth loading={busy} disabled={!itemId.trim()}>
-                Descargar y archivar
-              </Button>
-            </div>
-          </CardSection>
+          {showManual && (
+            <CardSection className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-end">
+              <div className="sm:col-span-8">
+                <Input
+                  label="Item ID de Pluggy (manual)"
+                  placeholder="Pega aquí el itemId del banco autorizado"
+                  value={itemId}
+                  onChange={(e) => setItemId(e.target.value)}
+                />
+              </div>
+              <div className="sm:col-span-4">
+                <Button type="submit" variant="secondary" fullWidth loading={busy} disabled={!itemId.trim()}>
+                  Descargar por ID
+                </Button>
+              </div>
+            </CardSection>
+          )}
 
           {statusMsg && (
             <Badge tone="positive" dot>

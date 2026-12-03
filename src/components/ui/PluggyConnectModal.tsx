@@ -14,8 +14,8 @@ export function PluggyConnectModal({ open, onClose, onSynced }: PluggyConnectMod
   const [memberRole, setMemberRole] = useState<MemberRole>("tony");
   const allowedInsts = getInstitutionsForMember(memberRole);
   const [institutionCode, setInstitutionCode] = useState<string>(allowedInsts[0]?.code ?? "NU");
-  const [connectUrl, setConnectUrl] = useState<string | null>(null);
   const [itemId, setItemId] = useState<string>("");
+  const [showManual, setShowManual] = useState(false);
   const [busy, setBusy] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -30,7 +30,32 @@ export function PluggyConnectModal({ open, onClose, onSynced }: PluggyConnectMod
     }
   }
 
-  async function handleGenerateToken() {
+  async function syncItemById(targetItemId: string) {
+    const res = await fetch("/api/connections/pluggy-sync", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        itemId: targetItemId,
+        memberRole,
+        institutionCode,
+      }),
+    });
+    const data = (await res.json()) as {
+      accountsSynced?: number;
+      transactionsSynced?: number;
+      error?: string;
+    };
+    if (!res.ok) {
+      throw new Error(data.error ?? "No se pudo sincronizar el banco.");
+    }
+    setStatusMsg(
+      `Sincronizadas ${data.accountsSynced ?? 0} cuentas y ${data.transactionsSynced ?? 0} movimientos en Supabase.`
+    );
+    setItemId("");
+    await onSynced();
+  }
+
+  async function handleOneClickConnect() {
     setBusy(true);
     setErrorMsg(null);
     setStatusMsg(null);
@@ -40,52 +65,57 @@ export function PluggyConnectModal({ open, onClose, onSynced }: PluggyConnectMod
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ memberRole }),
       });
-      const data = (await res.json()) as { connectUrl?: string; error?: string };
-      if (!res.ok || !data.connectUrl) {
+      const data = (await res.json()) as { accessToken?: string; error?: string };
+      if (!res.ok || !data.accessToken) {
         setErrorMsg(data.error ?? "No se pudo iniciar la sesión con Pluggy.");
+        setBusy(false);
         return;
       }
-      setConnectUrl(data.connectUrl);
-      setStatusMsg("Enlace seguro de Open Finance listo. Ábrelo para autorizar tu banco.");
-    } catch {
-      setErrorMsg("Error de red al solicitar el token de Pluggy.");
-    } finally {
+
+      const PluggyConnect = (await import("pluggy-connect-sdk")).default;
+      const widget = new PluggyConnect({
+        connectToken: data.accessToken,
+        onSuccess: async (payload) => {
+          const resolvedId = payload.item?.id ?? payload.id;
+          if (!resolvedId) {
+            setErrorMsg("Pluggy completó la conexión pero no devolvió el Item ID.");
+            setBusy(false);
+            return;
+          }
+          setStatusMsg("Banco autorizado. Descargando saldos y movimientos...");
+          try {
+            await syncItemById(resolvedId);
+          } catch (err) {
+            setErrorMsg(err instanceof Error ? err.message : "Error al sincronizar.");
+          } finally {
+            setBusy(false);
+          }
+        },
+        onError: (err) => {
+          setErrorMsg(err.message ?? "Error en la ventana de Pluggy Connect.");
+          setBusy(false);
+        },
+        onClose: () => {
+          setBusy(false);
+        },
+      });
+      await widget.init();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Error al abrir Pluggy Connect.");
       setBusy(false);
     }
   }
 
-  async function handleSyncItem(e: React.FormEvent) {
+  async function handleManualSync(e: React.FormEvent) {
     e.preventDefault();
     if (!itemId.trim()) return;
     setBusy(true);
     setErrorMsg(null);
     setStatusMsg(null);
     try {
-      const res = await fetch("/api/connections/pluggy-sync", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          itemId: itemId.trim(),
-          memberRole,
-          institutionCode,
-        }),
-      });
-      const data = (await res.json()) as {
-        accountsSynced?: number;
-        transactionsSynced?: number;
-        error?: string;
-      };
-      if (!res.ok) {
-        setErrorMsg(data.error ?? "No se pudo sincronizar el ítem.");
-        return;
-      }
-      setStatusMsg(
-        `Sincronizadas ${data.accountsSynced ?? 0} cuentas y ${data.transactionsSynced ?? 0} movimientos.`
-      );
-      setItemId("");
-      await onSynced();
-    } catch {
-      setErrorMsg("Error de conexión durante la sincronización.");
+      await syncItemById(itemId.trim());
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Error de conexión.");
     } finally {
       setBusy(false);
     }
@@ -99,7 +129,7 @@ export function PluggyConnectModal({ open, onClose, onSynced }: PluggyConnectMod
       <Card className="w-full max-w-[520px]" style={{ boxShadow: "var(--ds-overlay-shadow)" }}>
         <CardHeader
           title="Conectar banco con Open Finance"
-          subtitle="Autorización oficial Pluggy Brasil · lectura pasiva sin consumo de cuota"
+          subtitle="Autorización oficial Pluggy Brasil · captura automática sin copiar códigos"
           action={
             <Button variant="ghost" size="sm" onClick={onClose}>
               Cerrar
@@ -147,38 +177,36 @@ export function PluggyConnectModal({ open, onClose, onSynced }: PluggyConnectMod
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
-            <Button variant="primary" size="sm" loading={busy} onClick={() => void handleGenerateToken()}>
-              1. Generar acceso Pluggy Connect
+          <Button
+            variant="primary"
+            fullWidth
+            loading={busy}
+            onClick={() => void handleOneClickConnect()}
+          >
+            {busy ? "Esperando autorización en Pluggy..." : "Conectar y sincronizar banco ahora"}
+          </Button>
+
+          <div>
+            <Button variant="ghost" size="sm" onClick={() => setShowManual((v) => !v)}>
+              {showManual ? "Ocultar ingreso manual" : "¿Ya conectaste un banco en Pluggy? Ingresar Item ID"}
             </Button>
-            {connectUrl && (
-              <a
-                href={connectUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="ds-button"
-                data-variant="secondary"
-                data-size="sm"
-              >
-                Abrir Pluggy Connect
-              </a>
-            )}
           </div>
 
-          <CardSection>
-            <form onSubmit={handleSyncItem} className="space-y-3">
-              <Input
-                label="2. Sincronizar Item ID de Pluggy"
-                placeholder="Pega el itemId generado tras autorizar tu banco"
-                value={itemId}
-                onChange={(e) => setItemId(e.target.value)}
-                hint="Trae saldos, límites de tarjeta e historial desde febrero 2026"
-              />
-              <Button type="submit" variant="secondary" fullWidth loading={busy} disabled={!itemId.trim()}>
-                Sincronizar banco ahora
-              </Button>
-            </form>
-          </CardSection>
+          {showManual && (
+            <CardSection>
+              <form onSubmit={handleManualSync} className="space-y-3">
+                <Input
+                  label="Item ID de Pluggy"
+                  placeholder="Pega el UUID que aparece en dashboard.pluggy.ai -> Items"
+                  value={itemId}
+                  onChange={(e) => setItemId(e.target.value)}
+                />
+                <Button type="submit" variant="secondary" fullWidth loading={busy} disabled={!itemId.trim()}>
+                  Sincronizar por Item ID
+                </Button>
+              </form>
+            </CardSection>
+          )}
 
           {statusMsg && (
             <Badge tone="positive" dot>
