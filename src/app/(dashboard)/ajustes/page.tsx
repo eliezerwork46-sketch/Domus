@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import React, { useEffect, useState } from "react";
 import {
   Badge,
@@ -197,6 +198,9 @@ export default function VaultIrpfAndSettingsPage() {
           <Button variant="primary" size="sm" onClick={() => setWizardOpen(true)}>
             Importar OFX / CSV
           </Button>
+          <Link href="/archivo" className="ds-button" data-variant="secondary" data-size="sm">
+            Archivo Pluggy (bancos antiguos)
+          </Link>
         </div>
 
         <CardSection>

@@ -66,6 +66,17 @@ const NAV_ITEMS: NavItem[] = [
     ),
   },
   {
+    href: "/archivo",
+    label: "Archivo",
+    icon: (
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+        <rect x="2" y="4" width="20" height="5" rx="1" />
+        <path d="M4 9v9a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9" />
+        <path d="M10 13h4" />
+      </svg>
+    ),
+  },
+  {
     href: "/ajustes",
     label: "Bóveda",
     icon: (
@@ -279,7 +290,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         }}
         aria-label="Navegación móvil"
       >
-        <div className="grid grid-cols-6 gap-1">
+        <div className="grid grid-cols-7 gap-1">
           {NAV_ITEMS.map((item) => {
             const active = pathname === item.href;
             return (
