@@ -263,7 +263,7 @@ export default function HistoricalArchivePluginPage() {
       if (typeof window !== "undefined") {
         window.localStorage.setItem(
           "domus_pending_pluggy_archive",
-          JSON.stringify({ memberRole, institutionCode, releaseAfterArchive })
+          JSON.stringify({ memberRole, institutionCode, releaseAfterArchive: freeSlot })
         );
       }
 
