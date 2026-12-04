@@ -12,7 +12,7 @@ import { brlToCents } from "../../core/money";
 import { compressRawPayload, decryptPluggySecret, type EncryptedEnvelope } from "../crypto/vault-crypto";
 
 const PLUGGY_BASE_URL = "https://api.pluggy.ai";
-const BRAZIL_ARRIVAL_START_DATE = "2026-02-01";
+const BRAZIL_ARRIVAL_START_DATE = "2025-01-01";
 
 export interface PluggyAccountPayload {
   id: string;
@@ -191,6 +191,29 @@ export class MeuPluggyConnector {
   }
 
   /**
+   * Espera pasivamente hasta ~10s si Pluggy aun esta en estado UPDATING tras onSuccess.
+   */
+  async waitForItemReady(apiKey: string, pluggyItemId: string): Promise<void> {
+    const maxAttempts = 5;
+    for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+      try {
+        const item = await this.getJson<{ status?: string }>(
+          `/items/${encodeURIComponent(pluggyItemId)}`,
+          apiKey
+        );
+        if (item.status !== "UPDATING") {
+          return;
+        }
+      } catch {
+        return;
+      }
+      if (attempt < maxAttempts - 1) {
+        await new Promise((resolve) => setTimeout(resolve, 2000));
+      }
+    }
+  }
+
+  /**
    * Sincroniza en modo lectura pasiva (06:30 BRT) un banco activo (Nubank, BB o Santander).
    */
   async syncActiveItemIncremental(params: {
@@ -203,15 +226,22 @@ export class MeuPluggyConnector {
     assertAllowedInstitutionForMember(params.memberRole, params.institutionCode);
     const fromDate = computeIncrementalFromDate(params.lastSyncedAt);
 
+    await this.waitForItemReady(params.apiKey, params.pluggyItemId);
+
     const accountsResp = await this.getJson<{ results: PluggyAccountPayload[] }>(
       `/accounts?itemId=${encodeURIComponent(params.pluggyItemId)}`,
       params.apiKey
     );
 
-    const investmentsResp = await this.getJson<{ results: PluggyInvestmentPayload[] }>(
-      `/investments?itemId=${encodeURIComponent(params.pluggyItemId)}`,
-      params.apiKey
-    );
+    let investmentsResp: { results: PluggyInvestmentPayload[] } = { results: [] };
+    try {
+      investmentsResp = await this.getJson<{ results: PluggyInvestmentPayload[] }>(
+        `/investments?itemId=${encodeURIComponent(params.pluggyItemId)}`,
+        params.apiKey
+      );
+    } catch {
+      investmentsResp = { results: [] };
+    }
 
     const normalizedAccounts = accountsResp.results.map((acc) => ({
       pluggyAccountId: acc.id,
@@ -229,7 +259,12 @@ export class MeuPluggyConnector {
 
     const normalizedTxs: NormalizedSyncBatch["transactions"] = [];
     for (const acc of accountsResp.results) {
-      const rawTxs = await this.fetchPaginatedTransactions(params.apiKey, acc.id, fromDate);
+      let rawTxs: PluggyTransactionPayload[] = [];
+      try {
+        rawTxs = await this.fetchPaginatedTransactions(params.apiKey, acc.id, fromDate);
+      } catch {
+        rawTxs = [];
+      }
       for (const tx of rawTxs) {
         const docRaw =
           tx.paymentData?.receiver?.documentNumber?.value ??

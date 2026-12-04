@@ -186,11 +186,21 @@ export default function HistoricalArchivePluginPage() {
             setBusy(false);
             return;
           }
-          setStatusMsg("Banco autorizado. Descargando y archivando historial completo...");
+          if (typeof window !== "undefined") {
+            window.localStorage.setItem("domus_last_pluggy_archive_item_id", resolvedId);
+          }
+          setStatusMsg(`Banco autorizado (Item ID: ${resolvedId}). Descargando y archivando historial completo...`);
           try {
-            await syncAndArchiveById(resolvedId);
+            try {
+              await syncAndArchiveById(resolvedId);
+            } catch {
+              setStatusMsg(`Reintentando archivo para ${resolvedId}...`);
+              await new Promise((r) => setTimeout(r, 2500));
+              await syncAndArchiveById(resolvedId);
+            }
           } catch (err) {
-            setErrorMsg(err instanceof Error ? err.message : "Error descargando historial.");
+            const msg = err instanceof Error ? err.message : "Error descargando historial.";
+            setErrorMsg(`${msg} (Item ID: ${resolvedId})`);
           } finally {
             setBusy(false);
           }

@@ -83,11 +83,21 @@ export function PluggyConnectModal({ open, onClose, onSynced }: PluggyConnectMod
             setBusy(false);
             return;
           }
-          setStatusMsg("Banco autorizado. Descargando saldos y movimientos...");
+          if (typeof window !== "undefined") {
+            window.localStorage.setItem("domus_last_pluggy_item_id", resolvedId);
+          }
+          setStatusMsg(`Banco autorizado (Item ID: ${resolvedId}). Descargando saldos y movimientos...`);
           try {
-            await syncItemById(resolvedId);
+            try {
+              await syncItemById(resolvedId);
+            } catch {
+              setStatusMsg(`Reintentando descarga para ${resolvedId}...`);
+              await new Promise((r) => setTimeout(r, 2500));
+              await syncItemById(resolvedId);
+            }
           } catch (err) {
-            setErrorMsg(err instanceof Error ? err.message : "Error al sincronizar.");
+            const msg = err instanceof Error ? err.message : "Error al sincronizar.";
+            setErrorMsg(`${msg} (Item ID: ${resolvedId})`);
           } finally {
             setBusy(false);
           }
