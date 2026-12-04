@@ -61,15 +61,40 @@ export function PluggyConnectModal({ open, onClose, onSynced }: PluggyConnectMod
     setErrorMsg(null);
     setStatusMsg(null);
     try {
+      const origin = typeof window !== "undefined" ? window.location.origin : "";
+      const isHttpsPublic =
+        origin.startsWith("https://") && !origin.includes("localhost") && !origin.includes("127.0.0.1");
+      const oauthRedirectUri = isHttpsPublic
+        ? `${origin}/ajustes?pluggy_oauth=1&memberRole=${encodeURIComponent(memberRole)}&institutionCode=${encodeURIComponent(institutionCode)}`
+        : undefined;
+
+      if (typeof window !== "undefined") {
+        window.localStorage.setItem(
+          "domus_pending_pluggy_connect",
+          JSON.stringify({ memberRole, institutionCode })
+        );
+      }
+
       const res = await fetch("/api/connections/pluggy-token", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ memberRole }),
+        body: JSON.stringify({ memberRole, oauthRedirectUri }),
       });
-      const data = (await res.json()) as { accessToken?: string; error?: string };
+      const data = (await res.json()) as {
+        accessToken?: string;
+        connectUrl?: string;
+        oauthRedirectUri?: string | null;
+        error?: string;
+      };
       if (!res.ok || !data.accessToken) {
         setErrorMsg(data.error ?? "No se pudo iniciar la sesión con Pluggy.");
         setBusy(false);
+        return;
+      }
+
+      if (data.oauthRedirectUri && data.connectUrl && typeof window !== "undefined") {
+        setStatusMsg("Redirigiendo a Pluggy Open Finance...");
+        window.location.assign(data.connectUrl);
         return;
       }
 

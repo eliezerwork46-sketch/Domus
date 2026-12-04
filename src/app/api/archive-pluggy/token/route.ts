@@ -9,6 +9,7 @@ export async function POST(request: Request) {
     archiveClientId?: string;
     archiveClientSecret?: string;
     itemId?: string;
+    oauthRedirectUri?: string;
   } = {};
 
   try {
@@ -39,15 +40,25 @@ export async function POST(request: Request) {
   const role = body.memberRole === "loli" ? "loli" : "tony";
   const clientUserId = `domus-archive-${role}`;
 
+  let oauthRedirectUri: string | undefined;
+  if (body.oauthRedirectUri?.trim()) {
+    const candidate = body.oauthRedirectUri.trim();
+    if (candidate.startsWith("https://") && !candidate.includes("localhost") && !candidate.includes("127.0.0.1")) {
+      oauthRedirectUri = candidate;
+    }
+  }
+
   try {
     const pluggy = new PluggyClient({ clientId, clientSecret });
     const connectToken = await pluggy.createConnectToken(body.itemId?.trim() || undefined, {
       clientUserId,
+      ...(oauthRedirectUri ? { oauthRedirectUri } : {}),
     });
 
     return NextResponse.json({
       accessToken: connectToken.accessToken,
       connectUrl: `https://connect.pluggy.ai/?connect_token=${encodeURIComponent(connectToken.accessToken)}`,
+      oauthRedirectUri: oauthRedirectUri ?? null,
     });
   } catch (err) {
     return NextResponse.json(

@@ -56,17 +56,99 @@ export default function VaultIrpfAndSettingsPage() {
   const [payrollOpen, setPayrollOpen] = useState(false);
   const [pluggyOpen, setPluggyOpen] = useState(false);
   const [forcedMode, setForcedMode] = useState<ScreenMode | null>(null);
+  const [oauthBanner, setOauthBanner] = useState<{
+    tone: "positive" | "negative" | "accent";
+    text: string;
+  } | null>(null);
 
   useEffect(() => {
     try {
-      const param = new URLSearchParams(window.location.search).get("state");
+      const qs = new URLSearchParams(window.location.search);
+      const param = qs.get("state");
       if (param === "loading" || param === "empty" || param === "ready") {
         setForcedMode(param);
+      }
+
+      const returnedItemId = qs.get("item_id") ?? qs.get("itemId");
+      const oauthError = qs.get("error_description") ?? qs.get("error");
+      if (oauthError && !returnedItemId) {
+        setOauthBanner({
+          tone: "negative",
+          text: `Pluggy devolvió un error de autorización: ${oauthError}`,
+        });
+        window.history.replaceState({}, "", "/ajustes");
+        return;
+      }
+
+      if (returnedItemId) {
+        let memberRole = qs.get("memberRole") ?? "tony";
+        let institutionCode = qs.get("institutionCode") ?? "NU";
+        try {
+          const saved = window.localStorage.getItem("domus_pending_pluggy_connect");
+          if (saved) {
+            const parsed = JSON.parse(saved) as { memberRole?: string; institutionCode?: string };
+            if (!qs.get("memberRole") && parsed.memberRole) memberRole = parsed.memberRole;
+            if (!qs.get("institutionCode") && parsed.institutionCode) institutionCode = parsed.institutionCode;
+          }
+          window.localStorage.setItem("domus_last_pluggy_item_id", returnedItemId);
+        } catch {
+          // Ignora errores de localStorage
+        }
+
+        window.history.replaceState({}, "", "/ajustes");
+        setOauthBanner({
+          tone: "accent",
+          text: `Banco autorizado (Item ID: ${returnedItemId}). Descargando saldos y movimientos...`,
+        });
+
+        void (async () => {
+          const runSync = async () => {
+            const res = await fetch("/api/connections/pluggy-sync", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                itemId: returnedItemId,
+                memberRole,
+                institutionCode,
+              }),
+            });
+            const data = (await res.json()) as {
+              accountsSynced?: number;
+              transactionsSynced?: number;
+              error?: string;
+            };
+            if (!res.ok) {
+              throw new Error(data.error ?? "No se pudo sincronizar el banco.");
+            }
+            return data;
+          };
+
+          try {
+            let result;
+            try {
+              result = await runSync();
+            } catch {
+              await new Promise((r) => setTimeout(r, 2500));
+              result = await runSync();
+            }
+            setOauthBanner({
+              tone: "positive",
+              text: `Sincronizadas ${result.accountsSynced ?? 0} cuentas y ${result.transactionsSynced ?? 0} movimientos en Supabase (Item ID: ${returnedItemId}).`,
+            });
+            await refreshSnapshot();
+          } catch (err) {
+            const msg = err instanceof Error ? err.message : "Error al sincronizar.";
+            setOauthBanner({
+              tone: "negative",
+              text: `${msg} (Item ID: ${returnedItemId})`,
+            });
+          }
+        })();
       }
     } catch {
       // Ignora entornos sin location.search
     }
-  }, []);
+  }, [refreshSnapshot]);
 
   const effectiveMode: ScreenMode = forcedMode ?? (isLoading ? "loading" : "ready");
 
@@ -79,6 +161,11 @@ export default function VaultIrpfAndSettingsPage() {
 
   return (
     <div className="space-y-6">
+      {oauthBanner && (
+        <Badge tone={oauthBanner.tone} dot>
+          {oauthBanner.text}
+        </Badge>
+      )}
       {/* 1. PROTAGONISTA: INGRESOS ESPERADOS DEL CICLO + ACCIONES DE BÓVEDA */}
       <Card>
         <div className="flex flex-wrap items-center justify-between gap-3 mb-4">

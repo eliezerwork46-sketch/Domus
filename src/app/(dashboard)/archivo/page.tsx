@@ -101,6 +101,99 @@ export default function HistoricalArchivePluginPage() {
     void loadArchive();
   }, [loadArchive]);
 
+  useEffect(() => {
+    try {
+      const qs = new URLSearchParams(window.location.search);
+      const returnedItemId = qs.get("item_id") ?? qs.get("itemId");
+      const oauthError = qs.get("error_description") ?? qs.get("error");
+      if (oauthError && !returnedItemId) {
+        setErrorMsg(`Pluggy devolvió un error de autorización: ${oauthError}`);
+        window.history.replaceState({}, "", "/archivo");
+        return;
+      }
+      if (!returnedItemId) return;
+
+      let role = qs.get("memberRole") ?? "tony";
+      let inst = qs.get("institutionCode") ?? "CAIXA";
+      let freeSlotAfter = true;
+      let storedId = "";
+      let storedSecret = "";
+      try {
+        const pending = window.localStorage.getItem("domus_pending_pluggy_archive");
+        if (pending) {
+          const p = JSON.parse(pending) as {
+            memberRole?: string;
+            institutionCode?: string;
+            releaseAfterArchive?: boolean;
+          };
+          if (!qs.get("memberRole") && p.memberRole) role = p.memberRole;
+          if (!qs.get("institutionCode") && p.institutionCode) inst = p.institutionCode;
+          if (typeof p.releaseAfterArchive === "boolean") freeSlotAfter = p.releaseAfterArchive;
+        }
+        storedId = window.localStorage.getItem("domus_archive_pluggy_id") ?? "";
+        storedSecret = window.localStorage.getItem("domus_archive_pluggy_secret") ?? "";
+        window.localStorage.setItem("domus_last_pluggy_archive_item_id", returnedItemId);
+      } catch {
+        // Ignora errores de localStorage
+      }
+
+      window.history.replaceState({}, "", "/archivo");
+      setBusy(true);
+      setStatusMsg(`Banco autorizado (Item ID: ${returnedItemId}). Descargando y archivando historial...`);
+
+      void (async () => {
+        const runArchive = async () => {
+          const res = await fetch("/api/archive-pluggy/sync", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              itemId: returnedItemId,
+              memberRole: role,
+              institutionCode: inst,
+              archiveClientId: storedId,
+              archiveClientSecret: storedSecret,
+              freeSlotAfterDownload: freeSlotAfter,
+            }),
+          });
+          const data = (await res.json()) as {
+            accountsSynced?: number;
+            transactionsSynced?: number;
+            freedPluggySlot?: boolean;
+            error?: string;
+          };
+          if (!res.ok) {
+            throw new Error(data.error ?? "No se pudo descargar el historial del banco.");
+          }
+          return data;
+        };
+
+        try {
+          let data;
+          try {
+            data = await runArchive();
+          } catch {
+            await new Promise((r) => setTimeout(r, 2500));
+            data = await runArchive();
+          }
+          setStatusMsg(
+            `Archivados ${data.accountsSynced ?? 0} cuentas y ${data.transactionsSynced ?? 0} movimientos en Supabase (Item ID: ${returnedItemId}).${
+              data.freedPluggySlot ? " Cupo liberado en Pluggy." : ""
+            }`
+          );
+          await loadArchive();
+          await refreshSnapshot();
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : "Error descargando historial.";
+          setErrorMsg(`${msg} (Item ID: ${returnedItemId})`);
+        } finally {
+          setBusy(false);
+        }
+      })();
+    } catch {
+      // Ignora entornos sin location.search
+    }
+  }, [loadArchive, refreshSnapshot]);
+
   const allowedBanks = useMemo(
     () => ARCHIVE_BANKS.filter((b) => (memberRole === "loli" ? !b.tonyOnly : true)),
     [memberRole]
@@ -160,6 +253,20 @@ export default function HistoricalArchivePluginPage() {
     setStatusMsg(null);
     saveCredsLocally(archiveClientId, archiveClientSecret);
     try {
+      const origin = typeof window !== "undefined" ? window.location.origin : "";
+      const isHttpsPublic =
+        origin.startsWith("https://") && !origin.includes("localhost") && !origin.includes("127.0.0.1");
+      const oauthRedirectUri = isHttpsPublic
+        ? `${origin}/archivo?pluggy_oauth=1&memberRole=${encodeURIComponent(memberRole)}&institutionCode=${encodeURIComponent(institutionCode)}`
+        : undefined;
+
+      if (typeof window !== "undefined") {
+        window.localStorage.setItem(
+          "domus_pending_pluggy_archive",
+          JSON.stringify({ memberRole, institutionCode, releaseAfterArchive })
+        );
+      }
+
       const res = await fetch("/api/archive-pluggy/token", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -167,12 +274,24 @@ export default function HistoricalArchivePluginPage() {
           memberRole,
           archiveClientId,
           archiveClientSecret,
+          oauthRedirectUri,
         }),
       });
-      const data = (await res.json()) as { accessToken?: string; error?: string };
+      const data = (await res.json()) as {
+        accessToken?: string;
+        connectUrl?: string;
+        oauthRedirectUri?: string | null;
+        error?: string;
+      };
       if (!res.ok || !data.accessToken) {
         setErrorMsg(data.error ?? "No se pudo generar el acceso en Pluggy Archivo.");
         setBusy(false);
+        return;
+      }
+
+      if (data.oauthRedirectUri && data.connectUrl && typeof window !== "undefined") {
+        setStatusMsg("Redirigiendo a Pluggy Archivo Open Finance...");
+        window.location.assign(data.connectUrl);
         return;
       }
 

@@ -14,11 +14,13 @@ export async function POST(request: Request) {
 
   let clientUserId = "domus-tony";
   let itemId: string | undefined;
+  let oauthRedirectUri: string | undefined;
   try {
     const body = (await request.json()) as {
       memberRole?: string;
       clientUserId?: string;
       itemId?: string;
+      oauthRedirectUri?: string;
     };
     if (body.clientUserId?.trim()) {
       clientUserId = body.clientUserId.trim();
@@ -28,6 +30,12 @@ export async function POST(request: Request) {
     if (body.itemId?.trim()) {
       itemId = body.itemId.trim();
     }
+    if (body.oauthRedirectUri?.trim()) {
+      const candidate = body.oauthRedirectUri.trim();
+      if (candidate.startsWith("https://") && !candidate.includes("localhost") && !candidate.includes("127.0.0.1")) {
+        oauthRedirectUri = candidate;
+      }
+    }
   } catch {
     // Usa titular por defecto
   }
@@ -36,11 +44,13 @@ export async function POST(request: Request) {
     const pluggy = new PluggyClient({ clientId, clientSecret });
     const connectToken = await pluggy.createConnectToken(itemId, {
       clientUserId,
+      ...(oauthRedirectUri ? { oauthRedirectUri } : {}),
     });
 
     return NextResponse.json({
       accessToken: connectToken.accessToken,
       connectUrl: `https://connect.pluggy.ai/?connect_token=${encodeURIComponent(connectToken.accessToken)}`,
+      oauthRedirectUri: oauthRedirectUri ?? null,
     });
   } catch (err) {
     return NextResponse.json(
