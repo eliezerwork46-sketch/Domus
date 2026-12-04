@@ -17,9 +17,11 @@ declare module "pluggy-connect-sdk" {
     onClose?: () => void;
   }
 
-  export default class PluggyConnect {
+  export class PluggyConnect {
     constructor(options: PluggyConnectOptions);
     init(): Promise<void> | void;
     destroy?(): void;
   }
+
+  export default PluggyConnect;
 }

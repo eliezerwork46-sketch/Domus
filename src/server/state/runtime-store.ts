@@ -65,10 +65,12 @@ export function ingestPluggySyncBatch(batch: NormalizedSyncBatch): {
   const inst = getInstitutionByCode(batch.institutionCode);
   const nowIso = new Date().toISOString();
 
+  const productIdByPluggyAccount = new Map<string, { productId: string; isCard: boolean }>();
   let accountsSynced = 0;
   for (const acc of batch.accounts) {
     if (acc.accountType === "CREDIT_CARD") {
       const cardId = `card-${batch.memberRole}-${batch.institutionCode.toLowerCase()}-${acc.pluggyAccountId.slice(0, 6)}`;
+      productIdByPluggyAccount.set(acc.pluggyAccountId, { productId: cardId, isCard: true });
       const usedCents = acc.creditLimitCents > acc.availableLimitCents ? acc.creditLimitCents - acc.availableLimitCents : 0n;
       const idx = ds.cards.findIndex((c) => c.productId === cardId);
       const cardEntry = {
@@ -90,10 +92,12 @@ export function ingestPluggySyncBatch(batch: NormalizedSyncBatch): {
       else ds.cards.push(cardEntry);
     } else {
       const connId = `conn-${batch.memberRole}-${batch.institutionCode.toLowerCase()}-${acc.pluggyAccountId.slice(0, 6)}`;
+      const accountProductId = `acc-${batch.memberRole}-${batch.institutionCode.toLowerCase()}-${acc.pluggyAccountId.slice(0, 6)}`;
+      productIdByPluggyAccount.set(acc.pluggyAccountId, { productId: accountProductId, isCard: false });
       const idx = ds.connections.findIndex((c) => c.id === connId);
       const connEntry = {
         id: connId,
-        accountProductId: `acc-${batch.memberRole}-${batch.institutionCode.toLowerCase()}`,
+        accountProductId,
         accountName: acc.name,
         accountSubtype: (acc.accountType === "SAVINGS" ? "SAVINGS" : acc.accountType === "PAYMENT" ? "PAYMENT" : "CHECKING") as "CHECKING" | "PAYMENT" | "SAVINGS",
         memberRole: batch.memberRole,
@@ -146,18 +150,19 @@ export function ingestPluggySyncBatch(batch: NormalizedSyncBatch): {
     if (existingTxIds.has(tx.pluggyTxId)) continue;
     existingTxIds.add(tx.pluggyTxId);
     const cycleId = resolveActiveCycleForDate(tx.txDate).cycleId;
+    const prodMeta = productIdByPluggyAccount.get(tx.pluggyAccountId);
     ds.transactions.push({
       id: tx.pluggyTxId,
       cycleId,
       txDate: tx.txDate,
       memberRole: batch.memberRole,
       institutionCode: batch.institutionCode as "NU" | "BB" | "SAN" | "CAIXA" | "INTER" | "BEMOL" | "STONE",
-      productId: `acc-${batch.memberRole}-${batch.institutionCode.toLowerCase()}`,
+      productId: prodMeta?.productId ?? `acc-${batch.memberRole}-${batch.institutionCode.toLowerCase()}`,
       descriptionRaw: tx.descriptionRaw,
       descriptionClean: tx.descriptionRaw,
       categorySlug: "servicios",
       amountCents: tx.amountCents,
-      isCreditCardTx: Boolean(tx.installmentTotal),
+      isCreditCardTx: Boolean(prodMeta?.isCard || tx.installmentTotal),
       installmentNum: tx.installmentNum,
       installmentTotal: tx.installmentTotal,
     });

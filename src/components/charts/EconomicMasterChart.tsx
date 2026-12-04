@@ -13,6 +13,10 @@ export interface EconomicPoint {
 export function EconomicMasterChart({ series }: { series: EconomicPoint[] }) {
   const [hoverIdx, setHoverIdx] = useState<number>(Math.max(0, series.length - 1));
 
+  if (series.length === 0) {
+    return <p className="ds-body ds-text-secondary py-6">Sin datos económicos suficientes.</p>;
+  }
+
   const width = 820;
   const height = 280;
   const padL = 52;

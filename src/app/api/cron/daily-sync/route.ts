@@ -5,25 +5,32 @@ import {
   fetchBrazilHolidaysForYear,
 } from "../../../../server/connectors/bcb-and-holidays";
 import { evaluateDeterministicPushAlerts } from "../../../../server/push/vapid-push";
-import { getRuntimeDataset, getSnapshotForRequest } from "../../../../server/state/runtime-store";
+import {
+  ensureDatasetLoaded,
+  getSnapshotForRequest,
+  persistDataset,
+} from "../../../../server/state/runtime-store";
 
-export async function POST(req: NextRequest) {
+export const dynamic = "force-dynamic";
+
+async function runDailySync(req: NextRequest) {
   if (!verifyCronSecretHeader(req.headers.get("authorization"))) {
     return NextResponse.json({ error: "No autorizado (CRON_SECRET inválido)" }, { status: 401 });
   }
 
+  const ds = await ensureDatasetLoaded();
   const nowYear = new Date().getUTCFullYear();
   const [macro, holidays] = await Promise.all([
     fetchBcbMacroIndicators(),
     fetchBrazilHolidaysForYear(nowYear),
   ]);
 
-  const ds = getRuntimeDataset();
   ds.macro = {
     cdiAnnualBps: macro.cdiAnnualBps,
     selicAnnualBps: macro.selicAnnualBps,
     ipca12mBps: macro.ipca12mBps,
   };
+  await persistDataset();
 
   const hogarSnap = getSnapshotForRequest("hogar", "ciclo");
   const tonySnap = getSnapshotForRequest("tony", "ciclo");
@@ -39,4 +46,12 @@ export async function POST(req: NextRequest) {
     alertsQueued: alerts.length,
     alerts,
   });
+}
+
+export async function GET(req: NextRequest) {
+  return runDailySync(req);
+}
+
+export async function POST(req: NextRequest) {
+  return runDailySync(req);
 }

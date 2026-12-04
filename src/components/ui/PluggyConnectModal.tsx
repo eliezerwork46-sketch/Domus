@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { getInstitutionsForMember, type MemberRole } from "../../core/institutions";
+import { loadPluggyConnectConstructor } from "../../lib/pluggy-connect-loader";
 import { Badge, Button, Card, CardHeader, CardSection, Input } from "../primitives";
 
 export interface PluggyConnectModalProps {
@@ -72,7 +73,7 @@ export function PluggyConnectModal({ open, onClose, onSynced }: PluggyConnectMod
         return;
       }
 
-      const PluggyConnect = (await import("pluggy-connect-sdk")).default;
+      const PluggyConnect = await loadPluggyConnectConstructor();
       const widget = new PluggyConnect({
         connectToken: data.accessToken,
         onSuccess: async (payload) => {

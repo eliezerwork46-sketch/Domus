@@ -13,6 +13,10 @@ export interface ScoreTrajectoryItem {
 export function CreditScoreTrajectoryChart({ points }: { points: ScoreTrajectoryItem[] }) {
   const [hoverIdx, setHoverIdx] = useState<number>(Math.max(0, points.length - 1));
 
+  if (points.length === 0) {
+    return <p className="ds-body ds-text-secondary py-6">Sin historial de scores registrado.</p>;
+  }
+
   const width = 820;
   const height = 260;
   const padL = 44;

@@ -44,7 +44,8 @@ async function getArchivePgSql(): Promise<PostgresSql | null> {
   if (!dbUrl) return null;
 
   if (!cachedSql) {
-    const postgres = (await import("postgres")).default;
+    const pgMod = await import("postgres");
+    const postgres = pgMod.default ?? (pgMod as unknown as typeof pgMod.default);
     cachedSql = postgres(dbUrl, { prepare: false, max: 3 });
   }
 

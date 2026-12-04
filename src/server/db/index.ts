@@ -14,7 +14,8 @@ export async function getDb() {
 
   const dbUrl = process.env.DATABASE_URL?.trim();
   if (dbUrl) {
-    const postgres = (await import("postgres")).default;
+    const pgMod = await import("postgres");
+    const postgres = pgMod.default ?? (pgMod as unknown as typeof pgMod.default);
     const { drizzle } = await import("drizzle-orm/postgres-js");
     const sqlClient = postgres(dbUrl, { prepare: false, max: 5 });
     cachedDb = drizzle(sqlClient, { schema });

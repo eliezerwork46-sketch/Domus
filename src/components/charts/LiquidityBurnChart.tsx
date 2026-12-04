@@ -16,6 +16,10 @@ export function LiquidityBurnChart({
 }) {
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
 
+  if (points.length === 0) {
+    return <p className="ds-body ds-text-secondary py-6">Sin datos de liquidez en el ciclo.</p>;
+  }
+
   const width = 820;
   const height = 285;
   const padL = 54;

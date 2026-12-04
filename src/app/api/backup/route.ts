@@ -1,11 +1,14 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { getRuntimeDataset } from "../../../server/state/runtime-store";
+import { ensureDatasetLoaded, getRuntimeDataset } from "../../../server/state/runtime-store";
 import {
   buildVaultExportBundle,
   uploadBackupToGoogleDriveVault,
 } from "../../../server/vault/long-term-backup";
 
+export const dynamic = "force-dynamic";
+
 export async function GET(req: NextRequest) {
+  await ensureDatasetLoaded();
   const format = req.nextUrl.searchParams.get("format") ?? "csv_tx";
   const bundle = buildVaultExportBundle(getRuntimeDataset(), 2026);
 

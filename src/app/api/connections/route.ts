@@ -2,9 +2,12 @@ import { NextResponse, type NextRequest } from "next/server";
 import { getInstitutionsForMember, type MemberRole } from "../../../core/institutions";
 import { encryptPluggySecret } from "../../../server/crypto/vault-crypto";
 import { assertAllowedInstitutionForMember } from "../../../server/connectors/pluggy-client";
-import { getRuntimeDataset } from "../../../server/state/runtime-store";
+import { ensureDatasetLoaded, getRuntimeDataset } from "../../../server/state/runtime-store";
+
+export const dynamic = "force-dynamic";
 
 export async function GET() {
+  await ensureDatasetLoaded();
   const ds = getRuntimeDataset();
   return NextResponse.json({
     connections: ds.connections.map((c) => ({

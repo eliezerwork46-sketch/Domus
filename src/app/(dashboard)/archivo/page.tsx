@@ -16,6 +16,7 @@ import {
 import { useDomus } from "../../../components/ui/DomusContext";
 import type { MemberRole } from "../../../core/institutions";
 import { centsToParts } from "../../../core/money";
+import { loadPluggyConnectConstructor } from "../../../lib/pluggy-connect-loader";
 import type { ArchivedBankRecord } from "../../../server/state/archive-store";
 
 type ArchiveBankCode = "CAIXA" | "INTER" | "BEMOL" | "STONE";
@@ -175,7 +176,7 @@ export default function HistoricalArchivePluginPage() {
         return;
       }
 
-      const PluggyConnect = (await import("pluggy-connect-sdk")).default;
+      const PluggyConnect = await loadPluggyConnectConstructor();
       const widget = new PluggyConnect({
         connectToken: data.accessToken,
         onSuccess: async (payload) => {
